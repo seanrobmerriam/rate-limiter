@@ -42,9 +42,10 @@ handle_info(_Msg, IntervalMs) ->
 sweep() ->
     Start = erlang:monotonic_time(millisecond),
     Removed = rl_store:sweep(rl_clock:now_ms()),
-    ?LOG_INFO(#{msg => swept_full_buckets, removed => Removed,
-                remaining => rl_store:bucket_count(),
-                took_ms => erlang:monotonic_time(millisecond) - Start}),
+    Removed > 0 andalso
+        ?LOG_NOTICE(#{msg => swept_full_buckets, removed => Removed,
+                      remaining => rl_store:bucket_count(),
+                      took_ms => erlang:monotonic_time(millisecond) - Start}),
     Removed.
 
 schedule(IntervalMs) ->

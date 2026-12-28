@@ -1,0 +1,6 @@
+[
+    {rate_limiter, []},
+    %% Where Mnesia keeps the schema, the tables and the transaction log.
+    {mnesia, [{dir, "${DATA_DIR}"}]},
+    {kernel, [{logger_level, notice}]}
+].
