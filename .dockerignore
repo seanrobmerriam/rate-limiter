@@ -1,0 +1,7 @@
+_build
+data
+.git
+.github
+docs
+scripts
+test

@@ -1,0 +1,13 @@
+# The rate limiter with its Mnesia data on a named volume, so buckets
+# survive `docker compose restart` and `docker compose down` (without -v).
+services:
+  limiter:
+    build: .
+    image: rate-limiter
+    ports:
+      - "8080:8080"
+    volumes:
+      - limiter-data:/data
+
+volumes:
+  limiter-data:
