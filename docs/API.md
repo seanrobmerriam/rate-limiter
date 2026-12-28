@@ -64,7 +64,9 @@ nothing until the clock catches up; it never loses tokens.
 
 **Changing a policy.** Buckets keep their level when a policy changes. A
 bucket holding 3 of 10 tokens still holds 3 tokens after the policy changes to
-a capacity of 20, and holds at most the new capacity if it shrinks.
+a capacity of 20, and holds at most the new capacity if it shrinks. The new
+refill rate applies from the bucket's last `take`, since the service does not
+rewrite every bucket when a policy changes.
 
 ## Policies
 

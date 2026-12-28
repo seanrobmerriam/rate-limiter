@@ -123,14 +123,17 @@ prop_clock_going_back_never_adds() ->
                     rl_bucket:level(P, LaterBucket, Now) =< Level
             end).
 
-%% Restating a policy can shrink a bucket's tokens but never add any.
+%% Restating a policy can shrink the tokens a bucket held when it was last
+%% written, but never add any. (Refill after that point follows the new
+%% policy's rate, which may be faster.)
 prop_policy_change_never_grants_tokens() ->
-    ?FORALL({{P, B, Now}, P2}, {policy_and_bucket(), policy()},
+    ?FORALL({{P, B, _Now}, P2}, {policy_and_bucket(), policy()},
             %% A bucket that was never used is full under any policy, so only
             %% buckets with a history are compared.
             ?IMPLIES(B =/= undefined,
                      begin
-                         #{remaining := Before} = rl_bucket:peek(P, B, Now),
-                         #{remaining := After} = rl_bucket:peek(P2, B, Now),
+                         T = maps:get(updated_ms, B),
+                         #{remaining := Before} = rl_bucket:peek(P, B, T),
+                         #{remaining := After} = rl_bucket:peek(P2, B, T),
                          After =< Before
                      end)).
