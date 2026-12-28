@@ -9,6 +9,9 @@
 start(Config) ->
     DataDir = filename:join(proplists:get_value(priv_dir, Config),
                             "data-" ++ integer_to_list(erlang:unique_integer([positive]))),
+    %% Load first: loading an application resets its environment from the
+    %% .app file, which would undo settings made before it.
+    _ = application:load(rate_limiter),
     ok = application:set_env(rate_limiter, port, 0),
     ok = application:set_env(rate_limiter, data_dir, DataDir),
     {ok, _} = application:ensure_all_started([inets, rate_limiter]),
