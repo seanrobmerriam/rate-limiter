@@ -32,7 +32,7 @@ decide(Name, Key, Cost, IdemKey, Req0) ->
                       true -> cowboy_req:set_resp_header(<<"idempotent-replayed">>, <<"true">>, Req0);
                       false -> Req0
                   end,
-            reply(Outcome, decision(Outcome, Name, Key, Cost, C, Info), Req);
+            reply(Outcome, Info, decision(Outcome, Name, Key, Cost, C, Info), Req);
         {error, idempotency_conflict} ->
             rl_reply:problem(conflict, [<<"Idempotency-Key ">>, IdemKey,
                                         <<" was used for a different request">>], Req0);
@@ -45,18 +45,18 @@ decide(Name, Key, Cost, IdemKey, Req0) ->
 
 decision(Outcome, Name, Key, Cost, Capacity,
          #{remaining := Remaining, retry_after_ms := Retry, reset_after_ms := Reset}) ->
-    #{allowed => Outcome =:= allowed,
-      policy => Name,
-      key => Key,
-      cost => Cost,
-      limit => Capacity,
-      remaining => Remaining,
-      retry_after_ms => Retry,
-      reset_after_ms => Reset}.
+    rl_reply:object([{allowed, Outcome =:= allowed},
+                     {policy, Name},
+                     {key, Key},
+                     {cost, Cost},
+                     {limit, Capacity},
+                     {remaining, Remaining},
+                     {retry_after_ms, Retry},
+                     {reset_after_ms, Reset}]).
 
-reply(allowed, Decision, Req) ->
+reply(allowed, _Info, Decision, Req) ->
     rl_reply:json(200, Decision, Req);
-reply(denied, #{retry_after_ms := Retry} = Decision, Req) ->
+reply(denied, #{retry_after_ms := Retry}, Decision, Req) ->
     Seconds = (Retry + 999) div 1000,
     rl_reply:json(429, #{<<"retry-after">> => integer_to_binary(Seconds)}, Decision, Req).
 
