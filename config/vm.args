@@ -1,0 +1,3 @@
+-sname rate_limiter
+-setcookie rate_limiter
++K true

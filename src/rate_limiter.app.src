@@ -1,0 +1,10 @@
+{application, rate_limiter, [
+    {description, "Per-key token-bucket rate limiter API"},
+    {vsn, "0.1.0"},
+    {registered, [rate_limiter_sup]},
+    {mod, {rate_limiter_app, []}},
+    {applications, [kernel, stdlib, ranch, cowboy]},
+    {env, [
+        {port, 8080}
+    ]}
+]}.
