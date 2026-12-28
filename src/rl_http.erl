@@ -28,5 +28,9 @@ port() ->
 routes() ->
     [
         {"/healthz", rl_health_h, []},
+        {"/v1/policies", rl_policies_h, []},
+        {"/v1/policies/:name", rl_policy_h, []},
+        {"/v1/policies/:name/buckets/:key", rl_bucket_h, []},
+        {"/v1/policies/:name/buckets/:key/take", rl_take_h, []},
         {'_', rl_not_found_h, []}
     ].

@@ -40,6 +40,8 @@ post(Config, Path, Headers, Body) -> request(Config, post, Path, Headers, Body).
 request(Config, Method, Path, Headers, Body) ->
     Url = proplists:get_value(base_url, Config) ++ Path,
     Req = case Body of
+        %% httpc wants a body for POST and PUT, so "no body" is an empty one.
+        none when Method =:= post; Method =:= put -> {Url, Headers, "application/json", <<>>};
         none -> {Url, Headers};
         {raw, Type, Bin} -> {Url, Headers, Type, Bin};
         Term -> {Url, Headers, "application/json", iolist_to_binary(json:encode(Term))}
