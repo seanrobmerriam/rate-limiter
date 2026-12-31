@@ -15,7 +15,9 @@ properties_test_() ->
                  prop_reset_after_is_exact,
                  prop_never_allows_more_than_burst_plus_refill,
                  prop_clock_going_back_never_adds,
-                 prop_policy_change_never_grants_tokens]].
+                 prop_policy_change_never_grants_tokens,
+                 prop_settle_keeps_level_then_refills_at_new_rate,
+                 prop_sweeping_is_invisible]].
 
 check(Name) ->
     ?assert(proper:quickcheck(?MODULE:Name(), [{numtests, ?NUMTESTS}, {to_file, user}])).
@@ -123,17 +125,48 @@ prop_clock_going_back_never_adds() ->
                     rl_bucket:level(P, LaterBucket, Now) =< Level
             end).
 
-%% Restating a policy can shrink the tokens a bucket held when it was last
-%% written, but never add any. (Refill after that point follows the new
-%% policy's rate, which may be faster.)
+%% Restating a policy can shrink a bucket that isn't full, but never add to
+%% it. A full bucket is full under the new policy.
 prop_policy_change_never_grants_tokens() ->
-    ?FORALL({{P, B, _Now}, P2}, {policy_and_bucket(), policy()},
-            %% A bucket that was never used is full under any policy, so only
-            %% buckets with a history are compared.
-            ?IMPLIES(B =/= undefined,
+    ?FORALL({{P, B, Now}, P2, Dt}, {policy_and_bucket(), policy(), range(0, 100000)},
+            begin
+                Tc = Now + Dt,
+                #{remaining := Before} = rl_bucket:peek(P, B, Tc),
+                #{remaining := After} = rl_bucket:peek(P2, rl_bucket:settle(P, P2, B, Tc), Tc),
+                case rl_bucket:is_full(P, B, Tc) of
+                    true -> After =:= maps:get(capacity, P2);
+                    false -> After =< Before
+                end
+            end).
+
+%% After a change at Tc, the bucket holds its level as of Tc (in tokens,
+%% rounded down, capped) and gains tokens at the new rate from Tc.
+prop_settle_keeps_level_then_refills_at_new_rate() ->
+    ?FORALL({{P, B, Now}, P2, Dt, Later},
+            {policy_and_bucket(), policy(), range(0, 100000), range(0, 1000000)},
+            ?IMPLIES(not rl_bucket:is_full(P, B, Now + Dt),
                      begin
-                         T = maps:get(updated_ms, B),
-                         #{remaining := Before} = rl_bucket:peek(P, B, T),
-                         #{remaining := After} = rl_bucket:peek(P2, B, T),
-                         After =< Before
+                         Tc = Now + Dt,
+                         #{refill_interval_ms := I1} = P,
+                         #{capacity := C2, refill_tokens := R2, refill_interval_ms := I2} = P2,
+                         AtChange = min(C2 * I2, rl_bucket:level(P, B, Tc) * I2 div I1),
+                         S = rl_bucket:settle(P, P2, B, Tc),
+                         rl_bucket:level(P2, S, Tc + Later) =:= min(C2 * I2, AtChange + Later * R2)
                      end)).
+
+%% The sweeper deletes buckets that are full. Whether it ran before a policy
+%% change must make no difference to anything a client can see afterwards.
+prop_sweeping_is_invisible() ->
+    ?FORALL({{P, B, Now}, P2, SweepAfter, ChangeAfter, Later},
+            {policy_and_bucket(), policy(), range(0, 1000000), range(0, 100000), range(0, 1000000)},
+            begin
+                Ts = Now + SweepAfter,
+                Swept = case rl_bucket:is_full(P, B, Ts) of
+                            true -> undefined;
+                            false -> B
+                        end,
+                Tc = Ts + ChangeAfter,
+                T = Tc + Later,
+                rl_bucket:peek(P2, rl_bucket:settle(P, P2, Swept, Tc), T) =:=
+                    rl_bucket:peek(P2, rl_bucket:settle(P, P2, B, Tc), T)
+            end).
