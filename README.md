@@ -137,6 +137,11 @@ Buckets refill from wall-clock time, so they keep refilling while the
 service is down. A clock that steps back adds nothing, and never makes the
 same milliseconds count twice.
 
+Changing a policy settles its buckets at that moment: tokens earned so far
+count at the old rate, the new rate applies from then on, and a full bucket
+stays full. So it makes no difference whether the sweeper had already
+removed a bucket.
+
 ## Configuration
 
 | Variable | Default | |

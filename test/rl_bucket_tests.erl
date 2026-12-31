@@ -79,6 +79,32 @@ interval_change_converts_units_test() ->
     ?assertEqual(3, maps:get(remaining, rl_bucket:peek(PerMinute, B, 0))),
     ?assertEqual(4, maps:get(remaining, rl_bucket:peek(PerMinute, B, 1000))).
 
+%% Settling a bucket at a policy change: tokens up to then count at the old
+%% rate, and the new rate applies from the change onwards.
+settle_counts_old_rate_until_the_change_test() ->
+    B = take_n(policy(), undefined, 10, 0),
+    Slow = #{capacity => 10, refill_tokens => 1, refill_interval_ms => 10000},
+    %% 3 tokens at the old rate by t=3000, then 1 more in the next 10s.
+    S = rl_bucket:settle(policy(), Slow, B, 3000),
+    ?assertEqual(3, maps:get(remaining, rl_bucket:peek(Slow, S, 3000))),
+    ?assertEqual(4, maps:get(remaining, rl_bucket:peek(Slow, S, 13000))).
+
+settle_keeps_full_buckets_full_test() ->
+    %% Empty at 0, full again at 10s under the old policy. A bucket that was
+    %% full when the policy changed is full under the new one, exactly like a
+    %% bucket that was swept away or never used.
+    B = take_n(policy(), undefined, 10, 0),
+    Slow = #{capacity => 10, refill_tokens => 1, refill_interval_ms => 10000},
+    ?assertEqual(undefined, rl_bucket:settle(policy(), Slow, B, 10000)),
+    Bigger = #{capacity => 20, refill_tokens => 1, refill_interval_ms => 1000},
+    ?assertEqual(undefined, rl_bucket:settle(policy(), Bigger, B, 10000)).
+
+settle_clamps_to_new_capacity_test() ->
+    B = take_n(policy(), undefined, 2, 0),
+    Smaller = #{capacity => 4, refill_tokens => 1, refill_interval_ms => 1000},
+    S = rl_bucket:settle(policy(), Smaller, B, 0),
+    ?assertEqual(#{remaining => 4, reset_after_ms => 0}, rl_bucket:peek(Smaller, S, 0)).
+
 full_bucket_test() ->
     ?assert(rl_bucket:is_full(policy(), undefined, 0)),
     {allowed, B, _} = rl_bucket:take(policy(), undefined, 1, 0),

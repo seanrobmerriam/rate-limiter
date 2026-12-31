@@ -9,7 +9,9 @@ all() ->
     [first_take_is_allowed, burst_then_denied_with_retry_after, refills_over_time,
      cost_from_body, rejects_invalid_costs, peek_spends_nothing, reset_refills,
      unknown_policy_is_404, keys_are_percent_decoded, rejects_long_keys,
-     policy_change_keeps_level, concurrent_takes_never_overspend].
+     policy_change_keeps_level, policy_change_after_full_refill_is_full,
+     policy_change_after_sweep_is_full, policy_change_applies_new_rate_from_the_change,
+     concurrent_takes_never_overspend].
 
 init_per_suite(Config) -> rl_test_http:start(Config).
 end_per_suite(Config) -> rl_test_http:stop(Config).
@@ -140,3 +142,34 @@ concurrent_takes_never_overspend(Config) ->
     ?assertEqual(90, length([S || S <- Statuses, S =:= 429])).
 
 status_body({Status, _, Body}) -> {Status, Body}.
+
+%% The case a review found: a bucket the sweeper removed and one it kept must
+%% look the same after the policy changes. Neither is swept here; the second
+%% case below covers the swept one.
+policy_change_after_full_refill_is_full(Config) ->
+    Path = "/v1/policies/" ++ ?config(policy, Config),
+    {200, _, _} = take(Config, "k", #{cost => 10}),
+    rl_clock:advance(10000),
+    {200, _, _} = rl_test_http:put(Config, Path,
+                                   #{capacity => 10, refill_tokens => 1, refill_interval_ms => 10000}),
+    {200, _, #{<<"remaining">> := 10}} = rl_test_http:get(Config, bucket(Config, "k")).
+
+policy_change_after_sweep_is_full(Config) ->
+    Path = "/v1/policies/" ++ ?config(policy, Config),
+    {200, _, _} = take(Config, "k", #{cost => 10}),
+    rl_clock:advance(10000),
+    _ = rl_sweeper:sweep_now(),
+    {200, _, _} = rl_test_http:put(Config, Path,
+                                   #{capacity => 10, refill_tokens => 1, refill_interval_ms => 10000}),
+    {200, _, #{<<"remaining">> := 10}} = rl_test_http:get(Config, bucket(Config, "k")).
+
+%% Tokens earned before a change count at the old rate; after it, the new one.
+policy_change_applies_new_rate_from_the_change(Config) ->
+    Path = "/v1/policies/" ++ ?config(policy, Config),
+    {200, _, _} = take(Config, "k", #{cost => 10}),
+    rl_clock:advance(3000),
+    {200, _, _} = rl_test_http:put(Config, Path,
+                                   #{capacity => 10, refill_tokens => 1, refill_interval_ms => 10000}),
+    {200, _, #{<<"remaining">> := 3}} = rl_test_http:get(Config, bucket(Config, "k")),
+    rl_clock:advance(10000),
+    {200, _, #{<<"remaining">> := 4}} = rl_test_http:get(Config, bucket(Config, "k")).
