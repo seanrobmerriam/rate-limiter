@@ -91,18 +91,40 @@ converted({aborted, Reason}) -> erlang:error({mnesia_aborted, Reason}).
 
 %%% Policies
 
+%% Replacing a policy settles every bucket under it in the same transaction:
+%% each keeps the tokens it had earned at the old rate, and refills at the
+%% new rate from now. This costs one write per active bucket of the policy.
 -spec put_policy(binary(), settings(), integer()) -> {created | replaced, policy()}.
 put_policy(Name, #{capacity := C, refill_tokens := R, refill_interval_ms := I}, Now) ->
     durable_transaction(fun() ->
         {Result, CreatedAt} = case mnesia:read(rl_policy, Name, write) of
-                                  [] -> {created, Now};
-                                  [#rl_policy{created_at = At}] -> {replaced, At}
+                                  [] ->
+                                      {created, Now};
+                                  [#rl_policy{created_at = At} = OldRec] ->
+                                      ok = settle_buckets(to_map(OldRec),
+                                                          #{capacity => C, refill_tokens => R,
+                                                            refill_interval_ms => I}, Now),
+                                      {replaced, At}
                               end,
         Rec = #rl_policy{name = Name, capacity = C, refill_tokens = R,
                          refill_interval_ms = I, created_at = CreatedAt, updated_at = Now},
         ok = mnesia:write(Rec),
         {Result, to_map(Rec)}
     end).
+
+settle_buckets(#{name := Name} = Old, New, Now) ->
+    Ids = policy_bucket_ids(Name),
+    lists:foreach(
+      fun(Id) ->
+              case rl_bucket:settle(Old, New, read_bucket(Id, write), Now) of
+                  undefined -> ok = mnesia:delete({rl_bucket, Id});
+                  Settled -> ok = write_bucket(Id, Settled)
+              end
+      end, Ids).
+
+policy_bucket_ids(Name) ->
+    mnesia:select(rl_bucket, [{{rl_bucket, {Name, '_'}, '_', '_', '_'}, [],
+                               [{element, #rl_bucket.id, '$_'}]}], write).
 
 -spec get_policy(binary()) -> {ok, policy()} | {error, not_found}.
 get_policy(Name) ->
@@ -125,8 +147,7 @@ delete_policy(Name) ->
                 {error, not_found};
             [_] ->
                 ok = mnesia:delete({rl_policy, Name}),
-                Ids = mnesia:select(rl_bucket, [{{rl_bucket, {Name, '_'}, '_', '_', '_'}, [],
-                                                 [{element, #rl_bucket.id, '$_'}]}], write),
+                Ids = policy_bucket_ids(Name),
                 lists:foreach(fun(Id) -> ok = mnesia:delete({rl_bucket, Id}) end, Ids)
         end
     end).

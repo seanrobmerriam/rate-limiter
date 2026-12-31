@@ -62,11 +62,13 @@ while the service is down: after a restart it holds what it would have held
 had the service kept running. If the clock steps backwards, the bucket gains
 nothing until the clock catches up; it never loses tokens.
 
-**Changing a policy.** Buckets keep their level when a policy changes. A
-bucket holding 3 of 10 tokens still holds 3 tokens after the policy changes to
-a capacity of 20, and holds at most the new capacity if it shrinks. The new
-refill rate applies from the bucket's last `take`, since the service does not
-rewrite every bucket when a policy changes.
+**Changing a policy.** Buckets keep what they have earned when a policy
+changes, and refill at the new rate from that moment. A bucket holding 3 of
+10 tokens still holds 3 tokens after the capacity changes to 20, and at most
+the new capacity if it shrinks. A bucket that was full when the policy
+changed is full under the new one, just like a bucket that was never used.
+Replacing a policy rewrites its active buckets in the same transaction, so it
+takes time in proportion to the number of keys in use.
 
 ## Policies
 

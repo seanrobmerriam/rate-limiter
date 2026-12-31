@@ -7,7 +7,7 @@
 %% N x refill_interval_ms. Nothing is ever rounded until it is reported.
 -module(rl_bucket).
 
--export([level/3, peek/3, take/4, is_full/3]).
+-export([level/3, peek/3, take/4, is_full/3, settle/4]).
 
 -type policy() :: #{capacity := pos_integer(),
                     refill_tokens := pos_integer(),
@@ -68,6 +68,23 @@ take(#{refill_tokens := R, refill_interval_ms := I} = Policy, Bucket, Cost, Now)
 -spec is_full(policy(), bucket(), integer()) -> boolean().
 is_full(#{capacity := C, refill_interval_ms := I} = Policy, Bucket, Now) ->
     level(Policy, Bucket, Now) =:= C * I.
+
+%% Rewrites a bucket for a new policy at the moment the policy changes.
+%% Tokens earned up to Now count at the old rate; from Now on the new rate
+%% applies. A bucket that is full at Now is full under the new policy too, so
+%% it is dropped, the same as one the sweeper removed or one never used.
+-spec settle(policy(), policy(), bucket(), integer()) -> bucket().
+settle(_Old, _New, undefined, _Now) ->
+    undefined;
+settle(#{refill_interval_ms := I1} = Old, #{capacity := C2, refill_interval_ms := I2},
+       Bucket, Now) ->
+    case is_full(Old, Bucket, Now) of
+        true ->
+            undefined;
+        false ->
+            Units = min(C2 * I2, level(Old, Bucket, Now) * I2 div I1),
+            #{units => Units, interval_ms => I2, updated_ms => stored_time(Bucket, Now)}
+    end.
 
 %%% Internal
 
