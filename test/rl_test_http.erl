@@ -9,6 +9,9 @@
 start(Config) ->
     DataDir = filename:join(proplists:get_value(priv_dir, Config),
                             "data-" ++ integer_to_list(erlang:unique_integer([positive]))),
+    %% Load first: loading an application resets its environment from the
+    %% .app file, which would undo settings made before it.
+    _ = application:load(rate_limiter),
     ok = application:set_env(rate_limiter, port, 0),
     ok = application:set_env(rate_limiter, data_dir, DataDir),
     {ok, _} = application:ensure_all_started([inets, rate_limiter]),
@@ -40,6 +43,8 @@ post(Config, Path, Headers, Body) -> request(Config, post, Path, Headers, Body).
 request(Config, Method, Path, Headers, Body) ->
     Url = proplists:get_value(base_url, Config) ++ Path,
     Req = case Body of
+        %% httpc wants a body for POST and PUT, so "no body" is an empty one.
+        none when Method =:= post; Method =:= put -> {Url, Headers, "application/json", <<>>};
         none -> {Url, Headers};
         {raw, Type, Bin} -> {Url, Headers, Type, Bin};
         Term -> {Url, Headers, "application/json", iolist_to_binary(json:encode(Term))}

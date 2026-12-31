@@ -27,7 +27,7 @@ This document is the contract. The code and the tests follow it.
 
 | Status | When |
 |--------|------|
-| 400 | Body is not valid JSON or is not an object |
+| 400 | A required body is missing, is not valid JSON, or is not an object |
 | 404 | The policy does not exist, or no such route |
 | 405 | The method is not supported on this path |
 | 409 | An idempotency key was reused for a different request |
@@ -64,7 +64,9 @@ nothing until the clock catches up; it never loses tokens.
 
 **Changing a policy.** Buckets keep their level when a policy changes. A
 bucket holding 3 of 10 tokens still holds 3 tokens after the policy changes to
-a capacity of 20, and holds at most the new capacity if it shrinks.
+a capacity of 20, and holds at most the new capacity if it shrinks. The new
+refill rate applies from the bucket's last `take`, since the service does not
+rewrite every bucket when a policy changes.
 
 ## Policies
 
@@ -119,7 +121,7 @@ Delete the policy and every bucket under it. `204 No Content`, or `404`.
 
 ## Buckets
 
-`{key}` is any string of 1 to 256 bytes, percent-encoded in the path as
+`{key}` is any UTF-8 string of 1 to 256 bytes, percent-encoded in the path as
 usual (`user%3A42` or `user:42` both work; a `/` must be sent as `%2F`).
 
 ### `POST /v1/policies/{name}/buckets/{key}/take`

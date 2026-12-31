@@ -3,7 +3,7 @@
     {vsn, "0.1.0"},
     {registered, [rate_limiter_sup]},
     {mod, {rate_limiter_app, []}},
-    {applications, [kernel, stdlib, ranch, cowboy]},
+    {applications, [kernel, stdlib, mnesia, ranch, cowlib, cowboy]},
     {env, [
         {port, 8080}
     ]}

@@ -1,7 +1,7 @@
 %% JSON responses and RFC 9457 problem details.
 -module(rl_reply).
 
--export([json/3, json/4, problem/3, no_content/1]).
+-export([json/3, json/4, problem/3, no_content/1, method_not_allowed/2, timestamp/1]).
 
 -type problem() :: bad_request | not_found | method_not_allowed | conflict
                  | unsupported_media_type | validation.
@@ -30,6 +30,18 @@ problem(Kind, Detail, Req) ->
 -spec no_content(cowboy_req:req()) -> cowboy_req:req().
 no_content(Req) ->
     cowboy_req:reply(204, #{}, Req).
+
+%% Allow lists the methods the route does support.
+-spec method_not_allowed(binary(), cowboy_req:req()) -> cowboy_req:req().
+method_not_allowed(Allow, Req) ->
+    Method = cowboy_req:method(Req),
+    problem(method_not_allowed, [Method, <<" is not supported here">>],
+            cowboy_req:set_resp_header(<<"allow">>, Allow, Req)).
+
+%% RFC 3339 in UTC with milliseconds, e.g. 2026-12-28T07:10:00.123Z.
+-spec timestamp(integer()) -> binary().
+timestamp(Ms) ->
+    list_to_binary(calendar:system_time_to_rfc3339(Ms, [{unit, millisecond}, {offset, "Z"}])).
 
 describe(bad_request) -> {400, <<"bad-request">>, <<"Bad request">>};
 describe(not_found) -> {404, <<"not-found">>, <<"Not found">>};
