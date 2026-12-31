@@ -41,3 +41,19 @@ jobs:
         with:
           name: ct-logs-otp-${{ matrix.otp }}
           path: _build/test/logs
+
+  docker:
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the service
+        run: docker compose up -d --build --wait
+      - name: Run the demo, including a restart
+        run: ./scripts/demo.sh
+      - name: Logs
+        if: always()
+        run: docker compose logs
+      - name: Stop
+        if: always()
+        run: docker compose down -v

@@ -40,12 +40,12 @@ validation(ok, _Req) -> ok;
 validation({ok, _} = Ok, _Req) -> Ok;
 validation({error, Detail}, Req) -> {error, validation, Detail, Req}.
 
--spec to_json(rl_store:policy()) -> map().
+-spec to_json(rl_store:policy()) -> rl_reply:object().
 to_json(#{name := N, capacity := C, refill_tokens := R, refill_interval_ms := I,
           created_at := Created, updated_at := Updated}) ->
-    #{name => N, capacity => C, refill_tokens => R, refill_interval_ms => I,
-      created_at => rl_reply:timestamp(Created),
-      updated_at => rl_reply:timestamp(Updated)}.
+    rl_reply:object([{name, N}, {capacity, C}, {refill_tokens, R}, {refill_interval_ms, I},
+                     {created_at, rl_reply:timestamp(Created)},
+                     {updated_at, rl_reply:timestamp(Updated)}]).
 
 -spec not_found(binary(), cowboy_req:req()) -> cowboy_req:req().
 not_found(Name, Req) ->

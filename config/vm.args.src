@@ -1,0 +1,6 @@
+## A Mnesia schema on disk belongs to the node that wrote it, so the node
+## name is fixed rather than taken from the host name, which changes every
+## time a container is recreated. With no -setcookie here, the VM creates a
+## random cookie in $HOME/.erlang.cookie on first boot.
+-sname rate_limiter@localhost
++K true

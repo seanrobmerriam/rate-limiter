@@ -2,7 +2,7 @@
 %% detail a client sees, so the wording lives in one place.
 -module(rl_validate).
 
--export([policy_name/1, key/1, policy/1, take/1]).
+-export([policy_name/1, key/1, policy/1, take/1, idempotency_key/1]).
 
 -define(MAX_COUNT, 1000000000).
 -define(MAX_INTERVAL_MS, 86400000).
@@ -64,6 +64,22 @@ take(Body) ->
         ok ?= no_unknown_fields(Body, [<<"cost">>]),
         {ok, maps:get(<<"cost">>, Body, 1)}
     end.
+
+%% Absent is fine. Present, it must be 1 to 255 visible ASCII characters or
+%% spaces, which is what an HTTP header can carry safely.
+-spec idempotency_key(binary() | undefined) -> {ok, binary() | undefined} | {error, binary()}.
+idempotency_key(undefined) ->
+    {ok, undefined};
+idempotency_key(Key) when byte_size(Key) >= 1, byte_size(Key) =< 255 ->
+    case lists:all(fun(C) -> C >= 16#20 andalso C =< 16#7E end, binary_to_list(Key)) of
+        true -> {ok, Key};
+        false -> idempotency_key_error()
+    end;
+idempotency_key(_) ->
+    idempotency_key_error().
+
+idempotency_key_error() ->
+    {error, <<"Idempotency-Key must be 1 to 255 printable ASCII characters">>}.
 
 no_unknown_fields(Body, Known) ->
     case lists:sort(maps:keys(Body)) -- Known of

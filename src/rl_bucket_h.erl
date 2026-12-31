@@ -16,8 +16,9 @@ init(Req, State) ->
 handle(<<"GET">>, Name, Key, Req) ->
     case rl_store:peek(Name, Key, rl_clock:now_ms()) of
         {ok, #{capacity := C}, #{remaining := Remaining, reset_after_ms := Reset}} ->
-            rl_reply:json(200, #{policy => Name, key => Key, limit => C,
-                                 remaining => Remaining, reset_after_ms => Reset}, Req);
+            rl_reply:json(200, rl_reply:object([{policy, Name}, {key, Key}, {limit, C},
+                                                {remaining, Remaining},
+                                                {reset_after_ms, Reset}]), Req);
         {error, not_found} ->
             rl_policy_h:not_found(Name, Req)
     end;

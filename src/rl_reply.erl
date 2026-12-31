@@ -1,7 +1,12 @@
 %% JSON responses and RFC 9457 problem details.
 -module(rl_reply).
 
--export([json/3, json/4, problem/3, no_content/1, method_not_allowed/2, timestamp/1]).
+-export([json/3, json/4, problem/3, no_content/1, method_not_allowed/2, timestamp/1, object/1]).
+
+%% A JSON object whose fields keep the given order, so responses read in the
+%% same order as the spec. Plain maps work too, in no particular order.
+-opaque object() :: {object, [{atom() | binary(), term()}]}.
+-export_type([object/0]).
 
 -type problem() :: bad_request | not_found | method_not_allowed | conflict
                  | unsupported_media_type | validation.
@@ -15,17 +20,27 @@ json(Status, Body, Req) ->
     cowboy_req:req().
 json(Status, Headers, Body, Req) ->
     cowboy_req:reply(Status, Headers#{<<"content-type">> => <<"application/json">>},
-                     json:encode(Body), Req).
+                     encode(Body), Req).
+
+-spec object([{atom() | binary(), term()}]) -> object().
+object(Fields) ->
+    {object, Fields}.
+
+encode(Term) ->
+    json:encode(Term, fun encoder/2).
+
+encoder({object, Fields}, Encode) -> json:encode_key_value_list(Fields, Encode);
+encoder(Other, Encode) -> json:encode_value(Other, Encode).
 
 -spec problem(problem(), iodata(), cowboy_req:req()) -> cowboy_req:req().
 problem(Kind, Detail, Req) ->
     {Status, Slug, Title} = describe(Kind),
-    Body = #{type => <<"https://rate-limiter.dev/problems/", Slug/binary>>,
-             title => Title,
-             status => Status,
-             detail => iolist_to_binary(Detail)},
+    Body = object([{type, <<"https://rate-limiter.dev/problems/", Slug/binary>>},
+                   {title, Title},
+                   {status, Status},
+                   {detail, iolist_to_binary(Detail)}]),
     cowboy_req:reply(Status, #{<<"content-type">> => <<"application/problem+json">>},
-                     json:encode(Body), Req).
+                     encode(Body), Req).
 
 -spec no_content(cowboy_req:req()) -> cowboy_req:req().
 no_content(Req) ->
