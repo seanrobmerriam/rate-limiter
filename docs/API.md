@@ -199,11 +199,15 @@ Refill a bucket to full, for support tools and tests. `204 No Content`, or
 ## Storage and restarts
 
 Policies and buckets are stored in Mnesia `disc_copies` tables: every read is
-served from memory and every write goes to Mnesia's transaction log on disk
-before the request is answered. Stopping the service, or a crash of the
-service, keeps every bucket at the level it had, plus whatever it refilled in
-the meantime. Losing power can lose the last writes that the operating system
-had not yet flushed; at worst that refunds a few recent tokens.
+served from memory, and every write is synced to Mnesia's transaction log on
+disk (fsync) before the request is answered. A restart, a crash of the
+service, or the machine losing power (on a disk that honours fsync) keeps
+every answered `take` spent, and every bucket refills for the time the
+service was down.
+
+Syncing is shared: requests that write while a sync is running wait for the
+next one together, so one fsync covers many requests under load. A denied
+`take` and a peek write nothing and do not wait for the disk.
 
 A full bucket is the same as no bucket, so buckets that have refilled
 completely are removed in the background. Storage grows with the number of

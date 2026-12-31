@@ -9,4 +9,7 @@ start_link() ->
 
 -spec init([]) -> {ok, {supervisor:sup_flags(), [supervisor:child_spec()]}}.
 init([]) ->
-    {ok, {#{strategy => one_for_one, intensity => 5, period => 10}, []}}.
+    Syncer = #{id => rl_syncer, start => {rl_syncer, start_link, []}},
+    Sweeper = #{id => rl_sweeper,
+                start => {rl_sweeper, start_link, [rl_config:sweep_interval_ms()]}},
+    {ok, {#{strategy => one_for_one, intensity => 5, period => 10}, [Syncer, Sweeper]}}.

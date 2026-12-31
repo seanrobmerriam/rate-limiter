@@ -1,10 +1,11 @@
 {application, rate_limiter, [
     {description, "Per-key token-bucket rate limiter API"},
     {vsn, "0.1.0"},
-    {registered, [rate_limiter_sup]},
+    {registered, [rate_limiter_sup, rl_syncer, rl_sweeper]},
     {mod, {rate_limiter_app, []}},
     {applications, [kernel, stdlib, mnesia, ranch, cowlib, cowboy]},
     {env, [
-        {port, 8080}
+        {port, 8080},
+        {sweep_interval_ms, 60000}
     ]}
 ]}.

@@ -11,9 +11,10 @@ start(Config) ->
                             "data-" ++ integer_to_list(erlang:unique_integer([positive]))),
     %% Load first: loading an application resets its environment from the
     %% .app file, which would undo settings made before it.
+    _ = application:load(mnesia),
     _ = application:load(rate_limiter),
+    ok = application:set_env(mnesia, dir, DataDir),
     ok = application:set_env(rate_limiter, port, 0),
-    ok = application:set_env(rate_limiter, data_dir, DataDir),
     {ok, _} = application:ensure_all_started([inets, rate_limiter]),
     [{base_url, base_url()}, {data_dir, DataDir} | Config].
 
